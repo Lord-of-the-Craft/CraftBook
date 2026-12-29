@@ -149,6 +149,13 @@ allprojects {
                 from components.java
             }
         }
+        repositories {
+            maven {
+                name = "lotcRelease"
+                url = "https://repo.lordofthecraft.net/repository/lotc-release/"
+                credentials(PasswordCredentials)
+            }
+        }
     }
 
     artifactory {
