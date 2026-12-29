@@ -17,12 +17,14 @@ public final class HiddenSwitchSign {
     private final Block block;
     private final HiddenSwitchLock lock;
     private final String group;
+    private final HiddenSwitchKey.Match keyMatch;
 
-    HiddenSwitchSign(Block block, HiddenSwitchLock lock, String group) {
+    HiddenSwitchSign(Block block, HiddenSwitchLock lock, String group, HiddenSwitchKey.Match keyMatch) {
 
         this.block = block;
         this.lock = lock;
         this.group = group;
+        this.keyMatch = keyMatch;
     }
 
     /**
@@ -54,7 +56,8 @@ public final class HiddenSwitchSign {
     public boolean isOpenedBy(Player player) {
 
         PlayerInventory inventory = player.getInventory();
-        return lock.isOpenedBy(inventory.getItemInMainHand()) || lock.isOpenedBy(inventory.getItemInOffHand());
+        return lock.isOpenedBy(inventory.getItemInMainHand(), keyMatch)
+                || lock.isOpenedBy(inventory.getItemInOffHand(), keyMatch);
     }
 
     /**

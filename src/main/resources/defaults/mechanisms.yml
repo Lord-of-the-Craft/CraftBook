@@ -284,6 +284,7 @@ mechanics:
         - cscorelib
     HiddenSwitch:
         any-side: true
+        key-match: META
     ICs:
         cache: true
         max-radius: 10.0

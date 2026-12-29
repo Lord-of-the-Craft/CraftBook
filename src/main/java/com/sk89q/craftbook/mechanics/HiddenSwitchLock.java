@@ -75,13 +75,14 @@ public record HiddenSwitchLock(State state, HiddenSwitchKey key) {
      * Checks whether a held item opens this lock.
      *
      * @param held The held item, may be null or air
+     * @param match How much of the item has to match the key
      * @return If the switch can be used while holding it
      */
-    public boolean isOpenedBy(ItemStack held) {
+    public boolean isOpenedBy(ItemStack held, HiddenSwitchKey.Match match) {
 
         return switch (state) {
             case OPEN -> true;
-            case KEYED -> key.matches(held);
+            case KEYED -> key.matches(held, match);
             case KEY_LOST -> false;
         };
     }

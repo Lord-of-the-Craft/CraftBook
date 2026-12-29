@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -36,6 +37,29 @@ import java.util.TreeMap;
  */
 public record HiddenSwitchKey(String type, String name, List<String> lore, Map<String, Integer> enchants,
         Map<String, Integer> storedEnchants, String book) {
+
+    /** How much of the held item has to match the key. */
+    public enum Match {
+        /** Only the item type. */
+        ITEM,
+        /** The item type and the name. */
+        NAME,
+        /** Everything in the key. */
+        META;
+
+        /**
+         * Reads a config value.
+         *
+         * @param text The value, in any case
+         * @return The mode, or null if there is none with that name
+         */
+        static Match parse(String text) {
+
+            for (Match match : values())
+                if (match.name().equals(text.trim().toUpperCase(Locale.ENGLISH))) return match;
+            return null;
+        }
+    }
 
     private static final String WILDCARD = "$IGNORE";
 
@@ -79,21 +103,24 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
      * Checks whether a held item opens this key.
      *
      * @param held The held item, may be null or air
+     * @param match How much of the item has to match
      * @return If it opens this key
      */
-    public boolean matches(ItemStack held) {
+    public boolean matches(ItemStack held, Match match) {
 
-        return matches(of(held));
+        return matches(of(held), match);
     }
 
-    boolean matches(HiddenSwitchKey held) {
+    boolean matches(HiddenSwitchKey held, Match match) {
 
         if (held == null || !type.equals(held.type)) return false;
+        if (match == Match.ITEM) return true;
 
         // A key made only of wildcards has always accepted the plain item.
         if (isOnlyWildcards() && held.isPlain()) return true;
 
         if (name == null ? held.name != null : !name.equals(WILDCARD) && !name.equals(held.name)) return false;
+        if (match == Match.NAME) return true;
 
         if (lore.size() != held.lore.size()) return false;
         for (int i = 0; i < lore.size(); i++)
@@ -104,14 +131,16 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
     }
 
     /**
-     * Checks whether this can be set as a key by right clicking a sign with the item. It needs a name, and it can't
-     * contain the wildcard, which would turn a real item into a key that other items open.
+     * Checks whether this can be set as a key by right clicking a sign with the item. It needs a name, unless names
+     * aren't checked. It can't contain the wildcard, which would turn a real item into a key that other items open.
      *
+     * @param match How much of an item has to match the key
      * @return If it can be bound to a sign
      */
-    public boolean isBindable() {
+    public boolean isBindable(Match match) {
 
-        return name != null && !name.contains(WILDCARD) && lore.stream().noneMatch(line -> line.contains(WILDCARD));
+        return (name == null ? match == Match.ITEM : !name.contains(WILDCARD))
+                && lore.stream().noneMatch(line -> line.contains(WILDCARD));
     }
 
     /**
