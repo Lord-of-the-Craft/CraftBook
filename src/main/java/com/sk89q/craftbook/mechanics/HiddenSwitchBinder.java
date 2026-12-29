@@ -5,6 +5,7 @@ import com.sk89q.craftbook.CraftBookPlayer;
 import com.sk89q.craftbook.bukkit.CraftBookPlugin;
 import com.sk89q.craftbook.bukkit.util.CraftBookBukkitUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
@@ -51,6 +52,8 @@ class HiddenSwitchBinder {
     void onSignChange(SignChangeEvent event, CraftBookPlayer player, HiddenSwitchKey.Match match) {
 
         String line = event.getLine(0) == null ? "" : event.getLine(0).trim();
+        // The block still has the old text here.
+        boolean hadKey = HiddenSwitch.isValidWallSign(event.getBlock()) && read(event.getBlock()).state() != HiddenSwitchLock.State.OPEN;
 
         if (HiddenSwitchLock.isMarker(line)) {
             afterChange(event, () -> {
@@ -61,12 +64,16 @@ class HiddenSwitchBinder {
             afterChange(event, () -> {
                 save(event.getBlock(), HiddenSwitchLock::clear);
                 player.print("mech.hiddenswitch.no-key");
+                if (hadKey) HiddenSwitch.report(event.getPlayer(), event.getBlock(), Result.KEY_REMOVED);
             });
         } else {
             HiddenSwitchLock lock = HiddenSwitchLock.parse(line);
             if (lock.state() != HiddenSwitchLock.State.KEYED) {
                 player.printError("mech.hiddenswitch.invalid-key");
-                afterChange(event, () -> save(event.getBlock(), HiddenSwitchLock::clear));
+                afterChange(event, () -> {
+                    save(event.getBlock(), HiddenSwitchLock::clear);
+                    if (hadKey) HiddenSwitch.report(event.getPlayer(), event.getBlock(), Result.KEY_REMOVED);
+                });
                 return;
             }
 
@@ -76,6 +83,7 @@ class HiddenSwitchBinder {
             afterChange(event, () -> {
                 save(event.getBlock(), sign -> HiddenSwitchLock.store(sign, line));
                 tell(event.getPlayer(), player, "mech.hiddenswitch.set", shown);
+                HiddenSwitch.report(event.getPlayer(), event.getBlock(), Result.KEY_SET);
             });
         }
     }
@@ -88,8 +96,10 @@ class HiddenSwitchBinder {
         if (event.getBlock().getState() instanceof Sign sign && HiddenSwitchLock.hasStoredKey(sign))
             Bukkit.getScheduler().runTask(CraftBookPlugin.inst(), () -> {
                 if (!event.isCancelled() && event.getBlock().getState() instanceof Sign
-                        && !HiddenSwitch.isValidWallSign(event.getBlock()))
+                        && !HiddenSwitch.isValidWallSign(event.getBlock())) {
                     save(event.getBlock(), HiddenSwitchLock::clear);
+                    HiddenSwitch.report(event.getPlayer(), event.getBlock(), Result.KEY_REMOVED);
+                }
             });
     }
 
@@ -190,6 +200,7 @@ class HiddenSwitchBinder {
             save(request.sign, sign -> HiddenSwitchLock.store(sign, request.key));
 
         tell(player, lplayer, "mech.hiddenswitch.set", describe(request.key, match));
+        HiddenSwitch.report(player, request.sign, Result.KEY_SET);
     }
 
     /**

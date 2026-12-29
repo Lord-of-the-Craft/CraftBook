@@ -8,6 +8,8 @@ import com.sk89q.craftbook.bukkit.util.CraftBookBukkitUtil;
 import com.sk89q.craftbook.util.EventUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
 import com.sk89q.craftbook.util.SignUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import com.sk89q.craftbook.util.events.SelfTriggerPingEvent;
 import com.sk89q.craftbook.util.events.SignClickEvent;
 import com.sk89q.craftbook.util.events.SourcedBlockRedstoneEvent;
@@ -109,26 +111,34 @@ public class Area extends AbstractCraftBookMechanic {
         if (!player.hasPermission("craftbook.mech.area.use")) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.print("mech.use-permission");
+            report(event, Result.NO_PERMISSION);
             return;
         }
 
         if(!ProtectionUtil.canUse(event.getPlayer(), event.getClickedBlock().getLocation(), event.getBlockFace(), event.getAction())) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.printError("area.use-permissions");
+            report(event, Result.PROTECTED);
             return;
         }
 
         // check if the namespace and area exists
         if(!isValidArea(sign)) {
             player.printError("mech.area.missing");
+            report(event, Result.FAILED);
             return;
         }
         save = sign.getLine(1).equals("[SaveArea]");
 
         // toggle the area on or off
-        toggle(sign, save);
+        report(event, toggle(sign, save) ? Result.TOGGLED : Result.FAILED);
 
         event.setCancelled(true);
+    }
+
+    private static void report(SignClickEvent event, Result result) {
+
+        MechanicInteractEvent.call(event.getPlayer(), event.getClickedBlock(), event.getSign().getLine(1).equals("[SaveArea]") ? "SAVE_AREA" : "AREA", result);
     }
 
     private static boolean isValidArea(String namespace, String areaOn, String areaOff) {

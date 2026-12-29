@@ -25,6 +25,8 @@ import com.sk89q.craftbook.util.BlockUtil;
 import com.sk89q.craftbook.util.EventUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
 import com.sk89q.craftbook.util.SignUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import com.sk89q.craftbook.util.events.SignClickEvent;
 import com.sk89q.craftbook.util.events.SourcedBlockRedstoneEvent;
 import com.sk89q.craftbook.util.exceptions.InvalidMechanismException;
@@ -103,12 +105,14 @@ public class Bridge extends CuboidToggleMechanic {
         if (!player.hasPermission("craftbook.mech.bridge.use")) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.printError("mech.use-permission");
+            report(event, Result.NO_PERMISSION);
             return;
         }
 
         if(!ProtectionUtil.canUse(event.getPlayer(), event.getClickedBlock().getLocation(), event.getBlockFace(), event.getAction())) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.printError("area.use-permissions");
+            report(event, Result.PROTECTED);
             return;
         }
 
@@ -123,6 +127,7 @@ public class Bridge extends CuboidToggleMechanic {
                         if (!player.hasPermission("craftbook.mech.bridge.restock")) {
                             if (CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                                 player.printError("mech.restock-permission");
+                            report(event, Result.NO_PERMISSION);
                             return;
                         }
 
@@ -145,6 +150,7 @@ public class Bridge extends CuboidToggleMechanic {
                                 event.getPlayer().getItemInHand().setAmount(event.getPlayer().getItemInHand().getAmount() - amount);
 
                         player.print("mech.restock");
+                        report(event, Result.RESTOCKED);
                         event.setCancelled(true);
                         return;
                     }
@@ -152,12 +158,21 @@ public class Bridge extends CuboidToggleMechanic {
 
             event.setCancelled(true);
 
-            if(flipState(event.getClickedBlock(), player))
+            if(flipState(event.getClickedBlock(), player)) {
                 player.print("mech.bridge.toggle");
+                report(event, Result.TOGGLED);
+            } else
+                report(event, Result.FAILED);
         } catch (InvalidMechanismException e) {
             if(e.getMessage() != null)
                 player.printError(e.getMessage());
+            report(event, Result.FAILED);
         }
+    }
+
+    private static void report(SignClickEvent event, Result result) {
+
+        MechanicInteractEvent.call(event.getPlayer(), event.getClickedBlock(), "BRIDGE", result);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

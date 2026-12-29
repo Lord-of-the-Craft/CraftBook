@@ -26,6 +26,8 @@ import com.sk89q.craftbook.util.BlockUtil;
 import com.sk89q.craftbook.util.EventUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
 import com.sk89q.craftbook.util.SignUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import com.sk89q.craftbook.util.events.SignClickEvent;
 import com.sk89q.craftbook.util.events.SourcedBlockRedstoneEvent;
 import com.sk89q.util.yaml.YAMLProcessor;
@@ -274,6 +276,7 @@ public class Gate extends AbstractCraftBookMechanic {
                     if (!player.hasPermission("craftbook.mech.gate.restock")) {
                         if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                             player.printError("mech.restock-permission");
+                        report(event, Result.NO_PERMISSION);
                         return;
                     }
 
@@ -295,6 +298,7 @@ public class Gate extends AbstractCraftBookMechanic {
                             event.getPlayer().getItemInHand().setAmount(event.getPlayer().getItemInHand().getAmount() - amount);
 
                     player.print("mech.restock");
+                    report(event, Result.RESTOCKED);
                     event.setCancelled(true);
                     return;
                 }
@@ -304,21 +308,31 @@ public class Gate extends AbstractCraftBookMechanic {
         if (!player.hasPermission("craftbook.mech.gate.use")) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.printError("mech.use-permission");
+            report(event, Result.NO_PERMISSION);
             return;
         }
 
         if(!ProtectionUtil.canUse(event.getPlayer(), event.getClickedBlock().getLocation(), event.getBlockFace(), event.getAction())) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
                 player.printError("area.use-permissions");
+            report(event, Result.PROTECTED);
             return;
         }
 
-        if (toggleGates(player, event.getClickedBlock(), smallSearchSize, null))
+        if (toggleGates(player, event.getClickedBlock(), smallSearchSize, null)) {
             player.print("mech.gate.toggle");
-        else
+            report(event, Result.TOGGLED);
+        } else {
             player.printError("mech.gate.not-found");
+            report(event, Result.FAILED);
+        }
 
         event.setCancelled(true);
+    }
+
+    private static void report(SignClickEvent event, Result result) {
+
+        MechanicInteractEvent.call(event.getPlayer(), event.getClickedBlock(), event.getSign().getLine(1).equals("[DGate]") ? "DGATE" : "GATE", result);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
