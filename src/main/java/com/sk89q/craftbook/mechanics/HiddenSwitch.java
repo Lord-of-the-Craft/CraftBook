@@ -26,6 +26,8 @@ import com.sk89q.craftbook.util.EventUtil;
 import com.sk89q.craftbook.util.LocationUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
 import com.sk89q.craftbook.util.SignUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import com.sk89q.util.yaml.YAMLProcessor;
 
 public class HiddenSwitch extends AbstractCraftBookMechanic {
@@ -55,7 +57,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
      */
     public static void confirmKey(Player player, int id) {
 
-        if (instance != null) instance.binder.confirm(player, id);
+        if (instance != null) instance.binder.confirm(player, id, instance.keyMatch);
     }
 
     static boolean isValidWallSign(Block b) {
@@ -90,7 +92,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
         event.setLine(1, "[X]");
 
         if(SignUtil.isWallSign(event.getBlock()))
-            binder.onSignChange(event, lplayer);
+            binder.onSignChange(event, lplayer, keyMatch);
     }
 
     /**
@@ -122,7 +124,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
             return null;
 
         ChangedSign s = CraftBookBukkitUtil.toChangedSign(sign);
-        return new HiddenSwitchSign(sign, HiddenSwitchLock.read(s), s.getLine(2).trim());
+        return new HiddenSwitchSign(sign, HiddenSwitchLock.read(s), s.getLine(2).trim(), keyMatch);
     }
 
     private static boolean isSignOn(Block block, BlockFace face) {
@@ -141,6 +143,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
 
         if (!sign.isInGroup(player)) {
             lplayer.printError("mech.group");
+            report(player, switchBlock, Result.WRONG_GROUP);
             return true;
         }
 
@@ -149,13 +152,18 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
         if (event.isCancelled())
             return true;
 
-        if (event.isKeyBypassed() || sign.isOpenedBy(player)) {
+        boolean hasKey = sign.isOpenedBy(player);
+        if (event.isKeyBypassed() || hasKey) {
             toggleSwitches(sign.getBlock(), eventFace.getOppositeFace());
             lplayer.print("mech.hiddenswitch.toggle");
-        } else if (sign.lock().state() == HiddenSwitchLock.State.KEY_LOST)
+            report(player, switchBlock, !sign.isLocked() ? Result.TOGGLED : hasKey ? Result.OPENED_WITH_KEY : Result.OPENED_WITHOUT_KEY);
+        } else if (sign.lock().state() == HiddenSwitchLock.State.KEY_LOST) {
             lplayer.printError("mech.hiddenswitch.lost");
-        else
+            report(player, switchBlock, Result.KEY_LOST);
+        } else {
             lplayer.printError("mech.hiddenswitch.key");
+            report(player, switchBlock, Result.WRONG_KEY);
+        }
 
         return !lplayer.isSneaking();
     }
@@ -169,7 +177,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
         if(event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
 
         if(event.useInteractedBlock() != Event.Result.DENY && isValidWallSign(event.getClickedBlock())
-                && binder.onSignClick(event.getPlayer(), event.getClickedBlock())) {
+                && binder.onSignClick(event.getPlayer(), event.getClickedBlock(), keyMatch)) {
             event.setCancelled(true);
             return;
         }
@@ -179,22 +187,36 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
                 || event.getBlockFace() == BlockFace.UP || event.getBlockFace() == BlockFace.DOWN))
             return;
 
-        CraftBookPlayer player = CraftBookPlugin.inst().wrapPlayer(event.getPlayer());
-
-        if(!player.hasPermission("craftbook.mech.hiddenswitch.use"))
-            return;
-
         if (!isValidWallSign(event.getClickedBlock().getRelative(1, 0, 0))
                 && !isValidWallSign(event.getClickedBlock().getRelative(-1, 0, 0))
                 && !isValidWallSign(event.getClickedBlock().getRelative(0, 0, 1))
                 && !isValidWallSign(event.getClickedBlock().getRelative(0, 0, -1)))
             return;
 
-        if(!ProtectionUtil.canUse(event.getPlayer(), event.getClickedBlock().getLocation(), event.getBlockFace(), event.getAction()))
+        if(!CraftBookPlugin.inst().wrapPlayer(event.getPlayer()).hasPermission("craftbook.mech.hiddenswitch.use")) {
+            reportIfSwitch(event, Result.NO_PERMISSION);
             return;
+        }
+
+        if(!ProtectionUtil.canUse(event.getPlayer(), event.getClickedBlock().getLocation(), event.getBlockFace(), event.getAction())) {
+            reportIfSwitch(event, Result.PROTECTED);
+            return;
+        }
 
         if(testBlock(event.getClickedBlock(), event.getBlockFace(), event.getPlayer()))
             event.setCancelled(true);
+    }
+
+    /** The sign next to the block may belong to another block, so look for the one this click would use. */
+    private void reportIfSwitch(PlayerInteractEvent event, Result result) {
+
+        if (findSign(event.getClickedBlock(), event.getBlockFace()) != null)
+            report(event.getPlayer(), event.getClickedBlock(), result);
+    }
+
+    static void report(Player player, Block block, Result result) {
+
+        MechanicInteractEvent.call(player, block, "HIDDEN_SWITCH", result);
     }
 
     private static void toggleSwitches(Block sign, BlockFace direction) {
@@ -234,11 +256,20 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
     }
 
     private boolean anyside;
+    private HiddenSwitchKey.Match keyMatch = HiddenSwitchKey.Match.META;
 
     @Override
     public void loadConfiguration (YAMLProcessor config, String path) {
 
         config.setComment(path + "any-side", "Allows the Hidden Switch to be activated from any side of the block.");
         anyside = config.getBoolean(path + "any-side", true);
+
+        config.setComment(path + "key-match", "How much of an item has to match the key of a Hidden Switch. ITEM checks only the item type, NAME also checks the name, and META also checks the lore, enchantments and book contents.");
+        String match = config.getString(path + "key-match", "META");
+        keyMatch = HiddenSwitchKey.Match.parse(match);
+        if (keyMatch == null) {
+            CraftBookPlugin.logger().warning("\"" + match + "\" is not a valid key-match for HiddenSwitch. Use ITEM, NAME or META. Using META for now.");
+            keyMatch = HiddenSwitchKey.Match.META;
+        }
     }
 }

@@ -1,3 +1,7 @@
+3.10.13-lotc.3
+* Added custom logging support
+* Added configurable key verbosity for hidden switches
+
 3.10.13-lotc.2
 * Added support for obfuscation of hidden switch keys. Client never recieves key locally
 * Added right-click key binding support for hidden switch keys
