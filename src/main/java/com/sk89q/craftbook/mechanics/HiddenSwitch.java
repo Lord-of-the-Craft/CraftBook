@@ -9,21 +9,20 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Powerable;
 import org.bukkit.block.data.type.WallSign;
+import org.bukkit.block.sign.Side;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 
 import com.sk89q.craftbook.AbstractCraftBookMechanic;
 import com.sk89q.craftbook.ChangedSign;
 import com.sk89q.craftbook.bukkit.CraftBookPlugin;
 import com.sk89q.craftbook.util.EventUtil;
-import com.sk89q.craftbook.util.ItemSyntax;
-import com.sk89q.craftbook.util.ItemUtil;
 import com.sk89q.craftbook.util.LocationUtil;
 import com.sk89q.craftbook.util.ProtectionUtil;
 import com.sk89q.craftbook.util.SignUtil;
@@ -31,7 +30,35 @@ import com.sk89q.util.yaml.YAMLProcessor;
 
 public class HiddenSwitch extends AbstractCraftBookMechanic {
 
-    private static boolean isValidWallSign(Block b) {
+    private static HiddenSwitch instance;
+
+    private final HiddenSwitchBinder binder = new HiddenSwitchBinder();
+
+    @Override
+    public boolean enable() {
+
+        instance = this;
+        return true;
+    }
+
+    @Override
+    public void disable() {
+
+        if (instance == this) instance = null;
+    }
+
+    /**
+     * Sets a key after the player clicked the confirm button in chat.
+     *
+     * @param player The player
+     * @param id The id of the request
+     */
+    public static void confirmKey(Player player, int id) {
+
+        if (instance != null) instance.binder.confirm(player, id);
+    }
+
+    static boolean isValidWallSign(Block b) {
 
         // Must be Wall Sign
         if (b == null || !SignUtil.isWallSign(b)) return false;
@@ -45,7 +72,13 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
 
         if(!EventUtil.passesFilter(event)) return;
 
-        if(!event.getLine(1).equalsIgnoreCase("[x]")) return;
+        // Only the front of the sign is used.
+        if(event.getSide() != Side.FRONT) return;
+
+        if(!event.getLine(1).equalsIgnoreCase("[x]")) {
+            binder.onOtherSignChange(event);
+            return;
+        }
         CraftBookPlayer lplayer = CraftBookPlugin.inst().wrapPlayer(event.getPlayer());
         if(!lplayer.hasPermission("craftbook.mech.hiddenswitch")) {
             if(CraftBookPlugin.inst().getConfiguration().showPermissionMessages)
@@ -55,6 +88,9 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
         }
 
         event.setLine(1, "[X]");
+
+        if(SignUtil.isWallSign(event.getBlock()))
+            binder.onSignChange(event, lplayer);
     }
 
     public boolean testBlock(Block switchBlock, BlockFace eventFace, Player player) {
@@ -83,11 +119,7 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
 
         if (s.getLine(1).equalsIgnoreCase("[X]")) {
 
-            ItemStack itemID = null;
-
-            if (!s.getLine(0).trim().isEmpty()) {
-                itemID = ItemSyntax.getItem(s.getLine(0).trim());
-            }
+            HiddenSwitchLock lock = HiddenSwitchLock.read(s);
 
             if (!s.getLine(2).trim().isEmpty())
                 if (!CraftBookPlugin.inst().inGroup(player, s.getLine(2).trim())) {
@@ -97,17 +129,14 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
 
             boolean success = false;
 
-            if (!ItemUtil.isStackValid(itemID)) {
+            if (lock.isOpenedBy(player.getInventory().getItemInMainHand())
+                    || lock.isOpenedBy(player.getInventory().getItemInOffHand())) {
                 toggleSwitches(testBlock, eventFace.getOppositeFace());
                 success = true;
-            } else {
-                if (ItemUtil.areItemsIdentical(player.getInventory().getItemInMainHand(), itemID)
-                        || ItemUtil.areItemsIdentical(player.getInventory().getItemInOffHand(), itemID)) {
-                    toggleSwitches(testBlock, eventFace.getOppositeFace());
-                    success = true;
-                } else
-                    lplayer.printError("mech.hiddenswitch.key");
-            }
+            } else if (lock.state() == HiddenSwitchLock.State.KEY_LOST)
+                lplayer.printError("mech.hiddenswitch.lost");
+            else
+                lplayer.printError("mech.hiddenswitch.key");
 
             if(success)
                 lplayer.print("mech.hiddenswitch.toggle");
@@ -125,6 +154,12 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
             return;
 
         if(event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
+
+        if(event.useInteractedBlock() != Event.Result.DENY && isValidWallSign(event.getClickedBlock())
+                && binder.onSignClick(event.getPlayer(), event.getClickedBlock())) {
+            event.setCancelled(true);
+            return;
+        }
 
         if (!(event.getBlockFace() == BlockFace.EAST || event.getBlockFace() == BlockFace.WEST
                 || event.getBlockFace() == BlockFace.NORTH || event.getBlockFace() == BlockFace.SOUTH

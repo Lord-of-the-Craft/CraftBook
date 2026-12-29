@@ -195,6 +195,19 @@ public class LanguageManager {
 
         put("mech.hiddenswitch.key","The key did not fit!");
         put("mech.hiddenswitch.toggle","You hear the muffled click of a switch!");
+        put("mech.hiddenswitch.lost","This switch has lost its key. The owner needs to set a new one.");
+        put("mech.hiddenswitch.lost-owner","This switch has lost its key and will stay locked. Right click the sign with a named item to set a new one.");
+        put("mech.hiddenswitch.no-key","This switch has no key. To add one, right click the sign with a named item.");
+        put("mech.hiddenswitch.invalid-key","Line 1 is not a valid key, so it has not been hidden.");
+        put("mech.hiddenswitch.set","Key hidden. This switch now opens with: %item%");
+        put("mech.hiddenswitch.already-key","That is already the key to this switch.");
+        put("mech.hiddenswitch.confirm-set","Make %item% the key to this switch?");
+        put("mech.hiddenswitch.confirm-replace","Replace the key to this switch with %item%?");
+        put("mech.hiddenswitch.confirm-hide","Hide the key written on this sign? %item% will still open it.");
+        put("mech.hiddenswitch.confirm-button","[Confirm]");
+        put("mech.hiddenswitch.confirm-expired","There is no key to confirm. Right click the sign again.");
+        put("mech.hiddenswitch.confirm-item","Hold the key in your main hand to confirm it.");
+        put("mech.hiddenswitch.confirm-far","You are too far away from the sign.");
 
         put("mech.headdrops.click-message","This is the dismembered head of..");
         put("mech.headdrops.break-permission","You don't have permission to break heads!");

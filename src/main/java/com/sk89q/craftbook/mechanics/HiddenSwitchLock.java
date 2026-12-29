@@ -53,11 +53,22 @@ public record HiddenSwitchLock(State state, HiddenSwitchKey key) {
     public static HiddenSwitchLock read(ChangedSign sign) {
 
         PersistentDataContainer data = sign.getSign().getPersistentDataContainer();
-        if (data.getKeys().contains(id("hidden_switch_key"))) return readStored(data);
+        if (hasStoredKey(sign.getSign())) return readStored(data);
 
         if (isMarker(sign.getRawLine(0))) return KEY_LOST;
 
         return parse(sign.getRawLine(0));
+    }
+
+    /**
+     * Checks whether a sign has a stored key, even one that can't be read.
+     *
+     * @param sign The sign
+     * @return If it has a stored key
+     */
+    public static boolean hasStoredKey(Sign sign) {
+
+        return sign.getPersistentDataContainer().getKeys().contains(id("hidden_switch_key"));
     }
 
     /**
@@ -87,7 +98,7 @@ public record HiddenSwitchLock(State state, HiddenSwitchKey key) {
     }
 
     /**
-     * Stores a key written in {@link ItemSyntax}. The caller updates the sign and sets line 1 to {@link #MARKER}.
+     * Stores a key written in {@link ItemSyntax}. The caller sets line 1 to {@link #MARKER} and updates the sign.
      *
      * @param sign The sign
      * @param text The text, as it was typed on line 1
@@ -101,7 +112,7 @@ public record HiddenSwitchLock(State state, HiddenSwitchKey key) {
     }
 
     /**
-     * Stores a key taken from an item. The caller updates the sign and sets line 1 to {@link #MARKER}.
+     * Stores a key taken from an item. The caller sets line 1 to {@link #MARKER} and updates the sign.
      *
      * @param sign The sign
      * @param key The key
@@ -154,7 +165,13 @@ public record HiddenSwitchLock(State state, HiddenSwitchKey key) {
         }
     }
 
-    private static HiddenSwitchLock parse(String text) {
+    /**
+     * Reads a key written in {@link ItemSyntax}.
+     *
+     * @param text The text of line 1
+     * @return The lock
+     */
+    static HiddenSwitchLock parse(String text) {
 
         try {
             HiddenSwitchKey key = HiddenSwitchKey.of(ItemSyntax.getItem(ParsingUtil.parseLine(text, null).trim()));
