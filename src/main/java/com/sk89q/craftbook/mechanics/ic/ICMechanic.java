@@ -27,6 +27,8 @@ import com.sk89q.craftbook.util.ICUtil;
 import com.sk89q.craftbook.util.ICUtil.LocationCheckType;
 import com.sk89q.craftbook.util.RegexUtil;
 import com.sk89q.craftbook.util.SignUtil;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent;
+import com.sk89q.craftbook.util.events.MechanicInteractEvent.Result;
 import com.sk89q.craftbook.util.events.SelfTriggerPingEvent;
 import com.sk89q.craftbook.util.events.SelfTriggerThinkEvent;
 import com.sk89q.craftbook.util.events.SelfTriggerUnregisterEvent;
@@ -39,6 +41,7 @@ import org.apache.commons.lang.StringUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.Action;
@@ -262,6 +265,7 @@ public class ICMechanic extends AbstractCraftBookMechanic {
         if(icData == null) return;
 
         ((IC) icData[2]).onRightClick(event.getPlayer());
+        report(event.getPlayer(), event.getClickedBlock(), (String) icData[0], Result.CLICKED);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -324,6 +328,22 @@ public class ICMechanic extends AbstractCraftBookMechanic {
         ((IC) icData[2]).onICBreak(event);
         if(!event.isCancelled())
             ((IC) icData[2]).unload();
+    }
+
+    /** Reports broken ICs once no other plugin can cancel it. That includes ICs that haven't been loaded yet. */
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onBlockBroken(BlockBreakEvent event) {
+
+        if(!EventUtil.passesFilter(event) || !SignUtil.isWallSign(event.getBlock())) return;
+
+        Matcher matcher = RegexUtil.IC_PATTERN.matcher(CraftBookBukkitUtil.toChangedSign(event.getBlock()).getLine(1));
+        if(matcher.matches() && manager.get(matcher.group(1)) != null)
+            report(event.getPlayer(), event.getBlock(), matcher.group(1), Result.BROKEN);
+    }
+
+    private static void report(Player player, Block block, String id, Result result) {
+
+        MechanicInteractEvent.call(player, block, "IC " + id.toUpperCase(Locale.ENGLISH), result);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -433,6 +453,7 @@ public class ICMechanic extends AbstractCraftBookMechanic {
             } catch (ICVerificationException e) {
                 player.printError(e.getMessage());
                 SignUtil.cancelSign(event);
+                report(event.getPlayer(), block, registration.getId(), Result.CREATE_DENIED);
                 return;
             }
 
@@ -448,6 +469,7 @@ public class ICMechanic extends AbstractCraftBookMechanic {
                 } catch (ICVerificationException e) {
                     player.printError(e.getMessage());
                     event.getBlock().breakNaturally();
+                    report(event.getPlayer(), block, registration.getId(), Result.CREATE_FAILED);
                     return;
                 }
 
@@ -469,6 +491,7 @@ public class ICMechanic extends AbstractCraftBookMechanic {
                 }
 
                 player.print(player.translate("mech.ic.create") + " " + registration.getId() + ": " + ic.getTitle() + ".");
+                report(event.getPlayer(), block, registration.getId(), Result.CREATED);
             });
 
             return;
