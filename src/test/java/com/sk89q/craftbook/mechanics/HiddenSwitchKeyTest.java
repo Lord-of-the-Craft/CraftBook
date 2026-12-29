@@ -1,5 +1,6 @@
 package com.sk89q.craftbook.mechanics;
 
+import com.sk89q.craftbook.mechanics.HiddenSwitchKey.Match;
 import org.junit.Test;
 
 import java.util.List;
@@ -22,51 +23,51 @@ public class HiddenSwitchKeyTest {
     @Test
     public void matchesTheSameKey() {
 
-        assertTrue(CELLAR.matches(key("Cellar Key")));
-        assertTrue(key("Cellar Key", "Rusty").matches(key("Cellar Key", "Rusty")));
-        assertTrue(PLAIN.matches(PLAIN));
+        assertTrue(CELLAR.matches(key("Cellar Key"), Match.META));
+        assertTrue(key("Cellar Key", "Rusty").matches(key("Cellar Key", "Rusty"), Match.META));
+        assertTrue(PLAIN.matches(PLAIN, Match.META));
     }
 
     @Test
     public void rejectsDifferentItems() {
 
-        assertFalse(CELLAR.matches(key("Attic Key")));
-        assertFalse(CELLAR.matches(key("Cellar Key", "Rusty")));
-        assertFalse(key("Cellar Key", "Rusty").matches(CELLAR));
-        assertFalse(PLAIN.matches(CELLAR));
-        assertFalse(CELLAR.matches((HiddenSwitchKey) null));
-        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:stick", "Cellar Key", List.of(), Map.of(), Map.of(), null)));
-        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:tripwire_hook", "Cellar Key", List.of(), Map.of("minecraft:unbreaking", 1), Map.of(), null)));
-        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:tripwire_hook", "Cellar Key", List.of(), Map.of(), Map.of(), "hash")));
+        assertFalse(CELLAR.matches(key("Attic Key"), Match.META));
+        assertFalse(CELLAR.matches(key("Cellar Key", "Rusty"), Match.META));
+        assertFalse(key("Cellar Key", "Rusty").matches(CELLAR, Match.META));
+        assertFalse(PLAIN.matches(CELLAR, Match.META));
+        assertFalse(CELLAR.matches((HiddenSwitchKey) null, Match.META));
+        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:stick", "Cellar Key", List.of(), Map.of(), Map.of(), null), Match.META));
+        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:tripwire_hook", "Cellar Key", List.of(), Map.of("minecraft:unbreaking", 1), Map.of(), null), Match.META));
+        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:tripwire_hook", "Cellar Key", List.of(), Map.of(), Map.of(), "hash"), Match.META));
     }
 
     @Test
     public void unnamedItemDoesNotOpenNamedKey() {
 
-        assertFalse(CELLAR.matches(PLAIN));
+        assertFalse(CELLAR.matches(PLAIN, Match.META));
     }
 
     @Test
     public void wildcardOnlyWorksInTheKey() {
 
-        assertFalse(CELLAR.matches(key("$IGNORE")));
-        assertFalse(key("Cellar Key", "Rusty").matches(key("Cellar Key", "$IGNORE")));
+        assertFalse(CELLAR.matches(key("$IGNORE"), Match.META));
+        assertFalse(key("Cellar Key", "Rusty").matches(key("Cellar Key", "$IGNORE"), Match.META));
 
-        assertTrue(key("$IGNORE").matches(CELLAR));
-        assertTrue(key("$IGNORE").matches(PLAIN));
-        assertTrue(key("$IGNORE", "Rusty").matches(key("Anything", "Rusty")));
-        assertFalse(key("$IGNORE", "Rusty").matches(key("Anything", "Shiny")));
-        assertTrue(key("Cellar Key", "$IGNORE").matches(key("Cellar Key", "Rusty")));
-        assertTrue(key("$IGNORE", "$IGNORE").matches(PLAIN));
+        assertTrue(key("$IGNORE").matches(CELLAR, Match.META));
+        assertTrue(key("$IGNORE").matches(PLAIN, Match.META));
+        assertTrue(key("$IGNORE", "Rusty").matches(key("Anything", "Rusty"), Match.META));
+        assertFalse(key("$IGNORE", "Rusty").matches(key("Anything", "Shiny"), Match.META));
+        assertTrue(key("Cellar Key", "$IGNORE").matches(key("Cellar Key", "Rusty"), Match.META));
+        assertTrue(key("$IGNORE", "$IGNORE").matches(PLAIN, Match.META));
     }
 
     @Test
     public void onlyNamedKeysWithoutWildcardsAreBindable() {
 
-        assertTrue(CELLAR.isBindable());
-        assertFalse(PLAIN.isBindable());
-        assertFalse(key("$IGNORE").isBindable());
-        assertFalse(key("Cellar Key", "$IGNORE").isBindable());
+        assertTrue(CELLAR.isBindable(Match.META));
+        assertFalse(PLAIN.isBindable(Match.META));
+        assertFalse(key("$IGNORE").isBindable(Match.META));
+        assertFalse(key("Cellar Key", "$IGNORE").isBindable(Match.META));
     }
 
     @Test
@@ -83,5 +84,51 @@ public class HiddenSwitchKeyTest {
     public void toStringHidesTheKey() {
 
         assertFalse(CELLAR.toString().contains("Cellar"));
+    }
+
+    @Test
+    public void itemMatchChecksOnlyTheType() {
+
+        HiddenSwitchKey enchanted = new HiddenSwitchKey("minecraft:tripwire_hook", null, List.of("Rusty"), Map.of("minecraft:unbreaking", 1), Map.of(), "hash");
+        for (HiddenSwitchKey held : List.of(PLAIN, CELLAR, key("Attic Key", "Shiny"), enchanted)) {
+            assertTrue(CELLAR.matches(held, Match.ITEM));
+            assertTrue(PLAIN.matches(held, Match.ITEM));
+            assertTrue(enchanted.matches(held, Match.ITEM));
+        }
+        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:stick", "Cellar Key", List.of(), Map.of(), Map.of(), null), Match.ITEM));
+        assertFalse(CELLAR.matches((HiddenSwitchKey) null, Match.ITEM));
+    }
+
+    @Test
+    public void nameMatchChecksTypeAndName() {
+
+        assertTrue(CELLAR.matches(key("Cellar Key", "Rusty"), Match.NAME));
+        assertTrue(key("Cellar Key", "Rusty").matches(CELLAR, Match.NAME));
+        assertTrue(CELLAR.matches(new HiddenSwitchKey("minecraft:tripwire_hook", "Cellar Key", List.of(), Map.of("minecraft:unbreaking", 1), Map.of(), "hash"), Match.NAME));
+        assertTrue(key("$IGNORE").matches(key("Anything", "Rusty"), Match.NAME));
+
+        assertFalse(CELLAR.matches(key("Attic Key"), Match.NAME));
+        assertFalse(CELLAR.matches(PLAIN, Match.NAME));
+        assertFalse(CELLAR.matches(key("$IGNORE"), Match.NAME));
+        assertFalse(PLAIN.matches(CELLAR, Match.NAME));
+        assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:stick", "Cellar Key", List.of(), Map.of(), Map.of(), null), Match.NAME));
+    }
+
+    @Test
+    public void unnamedKeysAreOnlyBindableWhenNamesAreNotChecked() {
+
+        assertTrue(PLAIN.isBindable(Match.ITEM));
+        assertTrue(CELLAR.isBindable(Match.ITEM));
+        assertFalse(key("$IGNORE").isBindable(Match.ITEM));
+        assertFalse(PLAIN.isBindable(Match.NAME));
+    }
+
+    @Test
+    public void readsTheConfigValue() {
+
+        assertEquals(Match.ITEM, Match.parse("Item"));
+        assertEquals(Match.NAME, Match.parse(" name "));
+        assertEquals(Match.META, Match.parse("META"));
+        assertEquals(null, Match.parse("lore"));
     }
 }
