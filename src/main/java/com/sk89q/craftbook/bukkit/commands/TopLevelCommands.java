@@ -2,6 +2,7 @@ package com.sk89q.craftbook.bukkit.commands;
 import java.io.File;
 import java.io.IOException;
 
+import com.sk89q.craftbook.mechanics.HiddenSwitch;
 import com.sk89q.craftbook.mechanics.headdrops.HeadDropsCommands;
 import com.sk89q.craftbook.util.ItemSyntax;
 import com.sk89q.minecraft.util.commands.CommandException;
@@ -126,6 +127,14 @@ public class TopLevelCommands {
             if (((Player) sender).getInventory().getItemInOffHand() != null) {
                 sender.sendMessage(ChatColor.YELLOW + "Off hand: " + ItemSyntax.getStringFromItem(((Player) sender).getInventory().getItemInOffHand()));
             }
+        }
+
+        @Command(aliases = {"confirmkey"}, desc = "Confirms the key of a hidden switch. Used by the button in chat.", usage = "<id>", min = 1, max = 1)
+        public void confirmKey(CommandContext context, CommandSender sender) throws CommandException {
+            if(!(sender instanceof Player)) {
+                throw new CommandException("Only players can use this command!");
+            }
+            HiddenSwitch.confirmKey((Player) sender, context.getInteger(0));
         }
 
         @Command(aliases = {"cbid", "craftbookid"}, desc = "Gets the players CBID.")
