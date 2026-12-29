@@ -1,3 +1,10 @@
+3.10.13-lotc.2
+* Added support for obfuscation of hidden switch keys. Client never recieves key locally
+* Added right-click key binding support for hidden switch keys
+* Added 'confirmkey <id>' sub command of craftbook for right-click key set interactions
+* Added 'HiddenSwitch.find(block, face)' / 'HiddenSwitchUseEvent' for use in other plugins
+* Changed key matching to be stricter, backwards compatible.
+
 3.10.13
 * Added support for bookshelves, crafters, and decorated pots to the Pipes mechanic
 * Added cactus flowers as a harvestable plant for the Combine Harvester IC
