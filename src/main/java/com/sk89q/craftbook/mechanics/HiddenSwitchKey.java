@@ -11,6 +11,7 @@ import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,9 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
         Map<String, Integer> storedEnchants, String book) {
 
     private static final String WILDCARD = "$IGNORE";
+
+    /** Different on every start, so that a key can't be guessed from its fingerprint. */
+    private static final String FINGERPRINT_SALT = Long.toHexString(new SecureRandom().nextLong());
 
     public HiddenSwitchKey {
         Objects.requireNonNull(type);
@@ -110,6 +114,19 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
         return name != null && !name.contains(WILDCARD) && lore.stream().noneMatch(line -> line.contains(WILDCARD));
     }
 
+    /**
+     * Identifies this key without revealing it. It is different after every restart.
+     *
+     * @return The fingerprint
+     */
+    String fingerprint() {
+
+        List<String> parts = new ArrayList<>(List.of(FINGERPRINT_SALT, type, name == null ? "" : name,
+                book == null ? "" : book, new TreeMap<>(enchants).toString(), new TreeMap<>(storedEnchants).toString()));
+        parts.addAll(lore);
+        return hash(parts);
+    }
+
     private boolean isOnlyWildcards() {
 
         return (name == null || name.equals(WILDCARD)) && lore.stream().allMatch(WILDCARD::equals)
@@ -141,6 +158,10 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
         parts.add(book.hasAuthor() ? book.getAuthor() : "");
         parts.add(book.hasTitle() ? book.getTitle() : "");
         if (book.hasPages()) parts.addAll(book.getPages());
+        return hash(parts);
+    }
+
+    private static String hash(List<String> parts) {
 
         Hasher hasher = Hashing.sha256().newHasher();
         for (String part : parts)

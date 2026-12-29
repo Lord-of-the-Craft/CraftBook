@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -66,6 +67,16 @@ public class HiddenSwitchKeyTest {
         assertFalse(PLAIN.isBindable());
         assertFalse(key("$IGNORE").isBindable());
         assertFalse(key("Cellar Key", "$IGNORE").isBindable());
+    }
+
+    @Test
+    public void fingerprintFollowsTheKeyAndHidesIt() {
+
+        assertEquals(CELLAR.fingerprint(), key("Cellar Key").fingerprint());
+        assertFalse(CELLAR.fingerprint().equals(PLAIN.fingerprint()));
+        assertFalse(CELLAR.fingerprint().equals(key("Cellar Key", "Rusty").fingerprint()));
+        assertFalse(key("Cellar Key", "a", "b").fingerprint().equals(key("Cellar Key", "ab").fingerprint()));
+        assertFalse(CELLAR.fingerprint().contains("Cellar"));
     }
 
     @Test

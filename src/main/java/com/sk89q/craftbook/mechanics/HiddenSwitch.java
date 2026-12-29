@@ -93,58 +93,71 @@ public class HiddenSwitch extends AbstractCraftBookMechanic {
             binder.onSignChange(event, lplayer);
     }
 
-    public boolean testBlock(Block switchBlock, BlockFace eventFace, Player player) {
+    /**
+     * Finds the hidden switch that a player would use by right clicking a block. Call it on the main thread.
+     *
+     * @param clicked The block they click, not the sign behind it
+     * @param face The side they click
+     * @return The sign of the switch, or null if there is none or hidden switches are turned off
+     */
+    public static HiddenSwitchSign find(Block clicked, BlockFace face) {
 
-        CraftBookPlayer lplayer = CraftBookPlugin.inst().wrapPlayer(player);
-        ChangedSign s = null;
-        Block testBlock = null;
+        return instance == null ? null : instance.findSign(clicked, face);
+    }
+
+    private HiddenSwitchSign findSign(Block switchBlock, BlockFace eventFace) {
+
+        Block sign = null;
         if(anyside) {
             for(BlockFace face : LocationUtil.getDirectFaces()) {
-                testBlock = switchBlock.getRelative(face);
-                if(SignUtil.isWallSign(testBlock) && ((WallSign) testBlock.getBlockData()).getFacing() == face) {
-                    s = CraftBookBukkitUtil.toChangedSign(testBlock);
+                if(isSignOn(switchBlock, face)) {
+                    sign = switchBlock.getRelative(face);
                     break;
                 }
             }
-        } else {
-            BlockFace face = eventFace.getOppositeFace();
-            testBlock = switchBlock.getRelative(face);
-            if(SignUtil.isWallSign(testBlock) && ((WallSign) testBlock.getBlockData()).getFacing() == face) {
-                s = CraftBookBukkitUtil.toChangedSign(testBlock);
-            }
-        }
+        } else if(isSignOn(switchBlock, eventFace.getOppositeFace()))
+            sign = switchBlock.getRelative(eventFace.getOppositeFace());
 
-        if(s == null)
+        if(!isValidWallSign(sign))
+            return null;
+
+        ChangedSign s = CraftBookBukkitUtil.toChangedSign(sign);
+        return new HiddenSwitchSign(sign, HiddenSwitchLock.read(s), s.getLine(2).trim());
+    }
+
+    private static boolean isSignOn(Block block, BlockFace face) {
+
+        Block sign = block.getRelative(face);
+        return SignUtil.isWallSign(sign) && ((WallSign) sign.getBlockData()).getFacing() == face;
+    }
+
+    public boolean testBlock(Block switchBlock, BlockFace eventFace, Player player) {
+
+        HiddenSwitchSign sign = findSign(switchBlock, eventFace);
+        if(sign == null)
             return false;
 
-        if (s.getLine(1).equalsIgnoreCase("[X]")) {
+        CraftBookPlayer lplayer = CraftBookPlugin.inst().wrapPlayer(player);
 
-            HiddenSwitchLock lock = HiddenSwitchLock.read(s);
-
-            if (!s.getLine(2).trim().isEmpty())
-                if (!CraftBookPlugin.inst().inGroup(player, s.getLine(2).trim())) {
-                    lplayer.printError("mech.group");
-                    return true;
-                }
-
-            boolean success = false;
-
-            if (lock.isOpenedBy(player.getInventory().getItemInMainHand())
-                    || lock.isOpenedBy(player.getInventory().getItemInOffHand())) {
-                toggleSwitches(testBlock, eventFace.getOppositeFace());
-                success = true;
-            } else if (lock.state() == HiddenSwitchLock.State.KEY_LOST)
-                lplayer.printError("mech.hiddenswitch.lost");
-            else
-                lplayer.printError("mech.hiddenswitch.key");
-
-            if(success)
-                lplayer.print("mech.hiddenswitch.toggle");
-
-            return !lplayer.isSneaking();
+        if (!sign.isInGroup(player)) {
+            lplayer.printError("mech.group");
+            return true;
         }
 
-        return false;
+        HiddenSwitchUseEvent event = new HiddenSwitchUseEvent(player, switchBlock, sign);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled())
+            return true;
+
+        if (event.isKeyBypassed() || sign.isOpenedBy(player)) {
+            toggleSwitches(sign.getBlock(), eventFace.getOppositeFace());
+            lplayer.print("mech.hiddenswitch.toggle");
+        } else if (sign.lock().state() == HiddenSwitchLock.State.KEY_LOST)
+            lplayer.printError("mech.hiddenswitch.lost");
+        else
+            lplayer.printError("mech.hiddenswitch.key");
+
+        return !lplayer.isSneaking();
     }
 
     @EventHandler(priority = EventPriority.HIGH)
