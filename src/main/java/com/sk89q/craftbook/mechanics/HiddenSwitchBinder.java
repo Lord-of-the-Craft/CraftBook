@@ -15,6 +15,7 @@ import org.bukkit.block.Sign;
 import org.bukkit.block.sign.Side;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -118,13 +119,16 @@ class HiddenSwitchBinder {
      */
     boolean onSignClick(Player player, Block sign, HiddenSwitchKey.Match match) {
 
-        HiddenSwitchKey held = HiddenSwitchKey.of(player.getInventory().getItemInMainHand());
-        if (held == null || player.isSneaking()) return false;
+        ItemStack item = player.getInventory().getItemInMainHand();
+        if (item.getType().isAir() || player.isSneaking()) return false;
+
+        HiddenSwitchKey held = HiddenSwitchKey.of(item);
+        if (held == null) return false;
 
         HiddenSwitchLock lock = read(sign);
         boolean opens = lock.state() == HiddenSwitchLock.State.KEYED && lock.key().matches(held, HiddenSwitchKey.Match.META);
         boolean convert = opens && !hasStoredKey(sign);
-        if (!convert && !held.isBindable(match)) return false;
+        if (!convert && !held.isBindable()) return false;
 
         Request last = requests.get(player.getUniqueId());
         long now = System.currentTimeMillis();

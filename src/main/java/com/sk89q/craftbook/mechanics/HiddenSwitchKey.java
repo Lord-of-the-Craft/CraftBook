@@ -131,16 +131,14 @@ public record HiddenSwitchKey(String type, String name, List<String> lore, Map<S
     }
 
     /**
-     * Checks whether this can be set as a key by right clicking a sign with the item. It needs a name, unless names
-     * aren't checked. It can't contain the wildcard, which would turn a real item into a key that other items open.
+     * Checks whether this can be set as a key by right clicking a sign with the item. It can't contain the wildcard,
+     * which would turn a real item into a key that other items open.
      *
-     * @param match How much of an item has to match the key
      * @return If it can be bound to a sign
      */
-    public boolean isBindable(Match match) {
+    public boolean isBindable() {
 
-        return (name == null ? match == Match.ITEM : !name.contains(WILDCARD))
-                && lore.stream().noneMatch(line -> line.contains(WILDCARD));
+        return (name == null || !name.contains(WILDCARD)) && lore.stream().noneMatch(line -> line.contains(WILDCARD));
     }
 
     /**

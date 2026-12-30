@@ -62,12 +62,12 @@ public class HiddenSwitchKeyTest {
     }
 
     @Test
-    public void onlyNamedKeysWithoutWildcardsAreBindable() {
+    public void anyItemWithoutWildcardsIsBindable() {
 
-        assertTrue(CELLAR.isBindable(Match.META));
-        assertFalse(PLAIN.isBindable(Match.META));
-        assertFalse(key("$IGNORE").isBindable(Match.META));
-        assertFalse(key("Cellar Key", "$IGNORE").isBindable(Match.META));
+        assertTrue(CELLAR.isBindable());
+        assertTrue(PLAIN.isBindable());
+        assertFalse(key("$IGNORE").isBindable());
+        assertFalse(key("Cellar Key", "$IGNORE").isBindable());
     }
 
     @Test
@@ -112,15 +112,6 @@ public class HiddenSwitchKeyTest {
         assertFalse(CELLAR.matches(key("$IGNORE"), Match.NAME));
         assertFalse(PLAIN.matches(CELLAR, Match.NAME));
         assertFalse(CELLAR.matches(new HiddenSwitchKey("minecraft:stick", "Cellar Key", List.of(), Map.of(), Map.of(), null), Match.NAME));
-    }
-
-    @Test
-    public void unnamedKeysAreOnlyBindableWhenNamesAreNotChecked() {
-
-        assertTrue(PLAIN.isBindable(Match.ITEM));
-        assertTrue(CELLAR.isBindable(Match.ITEM));
-        assertFalse(key("$IGNORE").isBindable(Match.ITEM));
-        assertFalse(PLAIN.isBindable(Match.NAME));
     }
 
     @Test

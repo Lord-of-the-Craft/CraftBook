@@ -196,8 +196,8 @@ public class LanguageManager {
         put("mech.hiddenswitch.key","The key did not fit!");
         put("mech.hiddenswitch.toggle","You hear the muffled click of a switch!");
         put("mech.hiddenswitch.lost","This switch has lost its key. The owner needs to set a new one.");
-        put("mech.hiddenswitch.lost-owner","This switch has lost its key and will stay locked. Right click the sign with a named item to set a new one.");
-        put("mech.hiddenswitch.no-key","This switch has no key. To add one, right click the sign with a named item.");
+        put("mech.hiddenswitch.lost-owner","This switch has lost its key and will stay locked. Right click the sign with an item to set a new one.");
+        put("mech.hiddenswitch.no-key","This switch has no key. To add one, right click the sign with an item.");
         put("mech.hiddenswitch.invalid-key","Line 1 is not a valid key, so it has not been hidden.");
         put("mech.hiddenswitch.set","Key hidden. This switch now opens with: %item%");
         put("mech.hiddenswitch.already-key","That is already the key to this switch.");
